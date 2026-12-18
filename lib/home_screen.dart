@@ -4,106 +4,20 @@ import 'package:provider/provider.dart';
 
 import 'store.dart';
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  final _listKey = GlobalKey<AnimatedListState>();
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _add() {
-    final text = _controller.text.trim();
-    if (text.isEmpty) return;
-    context.read<TodoStore>().add(text);
-    _listKey.currentState?.insertItem(0,
-        duration: const Duration(milliseconds: 300));
-    _controller.clear();
-  }
-
-  void _delete(Todo t) {
+  void _delete(BuildContext context, Todo t) {
     final store = context.read<TodoStore>();
-    final index = store.indexOf(t.id);
-    if (index < 0) return;
-    final removed = store.remove(t.id);
-
-    _listKey.currentState?.removeItem(
-      index,
-      (context, animation) => _tile(context, removed, animation),
-      duration: const Duration(milliseconds: 300),
-    );
-
+    store.remove(t.id);
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
         SnackBar(
-          content: const Text('Task deleted'),
-          action: SnackBarAction(
-            label: 'UNDO',
-            onPressed: () {
-              final i = store.undo();
-              if (i != null) {
-                _listKey.currentState?.insertItem(i,
-                    duration: const Duration(milliseconds: 300));
-              }
-            },
-          ),
+          content: const Text('Todo deleted'),
+          action: SnackBarAction(label: 'UNDO', onPressed: store.undo),
         ),
       );
-  }
-
-  Widget _tile(BuildContext context, Todo t, Animation<double> animation) {
-    final scheme = Theme.of(context).colorScheme;
-    final base = Theme.of(context).textTheme.bodyLarge!;
-    return SizeTransition(
-      sizeFactor: animation,
-      child: FadeTransition(
-        opacity: animation,
-        child: Card(
-          margin: const EdgeInsets.only(bottom: 8),
-          child: ListTile(
-            leading: Checkbox(
-              value: t.done,
-              onChanged: (_) => context.read<TodoStore>().toggle(t),
-            ),
-            title: AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 250),
-              style: base.copyWith(
-                decoration:
-                    t.done ? TextDecoration.lineThrough : TextDecoration.none,
-                color: t.done ? scheme.outline : scheme.onSurface,
-              ),
-              child: Text(t.title),
-            ),
-            onTap: () => context.read<TodoStore>().toggle(t),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  tooltip: 'Edit',
-                  onPressed: () => context.push('/edit/${t.id}'),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_outline),
-                  tooltip: 'Delete',
-                  onPressed: () => _delete(t),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   @override
@@ -113,7 +27,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Tasks'),
+        title: const Text('My Todos'),
         actions: [
           IconButton(
             tooltip: 'Toggle theme',
@@ -130,40 +44,84 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    onSubmitted: (_) => _add(),
-                    decoration: InputDecoration(
-                      hintText: 'Add a task...',
-                      filled: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Add todo',
+        onPressed: () => context.push('/todo/new'),
+        child: const Icon(Icons.add),
+      ),
+      body: store.todos.isEmpty
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('No todos yet.'),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: () => context.push('/todo/new'),
+                    child: const Text('Add your first todo'),
                   ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(onPressed: _add, child: const Text('Add')),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: AnimatedList(
-                key: _listKey,
-                initialItemCount: store.todos.length,
-                itemBuilder: (context, index, animation) =>
-                    _tile(context, store.todos[index], animation),
+                ],
               ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: store.todos.length,
+              itemBuilder: (context, i) {
+                final t = store.todos[i];
+                return _TodoTile(
+                  key: ValueKey(t.id),
+                  todo: t,
+                  onDelete: () => _delete(context, t),
+                );
+              },
             ),
-          ],
+    );
+  }
+}
+
+class _TodoTile extends StatelessWidget {
+  const _TodoTile({super.key, required this.todo, required this.onDelete});
+  final Todo todo;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final base = Theme.of(context).textTheme.bodyLarge!;
+    final due = todo.due;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 300),
+      builder: (context, v, child) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, 12 * (1 - v)), child: child),
+      ),
+      child: Card(
+        margin: const EdgeInsets.only(bottom: 8),
+        child: ListTile(
+          leading: Checkbox(
+            value: todo.done,
+            onChanged: (_) => context.read<TodoStore>().toggle(todo),
+          ),
+          title: AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 250),
+            style: base.copyWith(
+              decoration:
+                  todo.done ? TextDecoration.lineThrough : TextDecoration.none,
+              color: todo.done ? scheme.outline : scheme.onSurface,
+            ),
+            child: Text(todo.title),
+          ),
+          subtitle: due == null
+              ? null
+              : Text(MaterialLocalizations.of(context).formatMediumDate(due)),
+          onTap: () => context.push('/todo/${todo.id}'),
+          trailing: IconButton(
+            icon: const Icon(Icons.delete_outline),
+            tooltip: 'Delete',
+            onPressed: onDelete,
+          ),
         ),
       ),
     );

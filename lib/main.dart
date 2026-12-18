@@ -2,30 +2,36 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import 'edit_screen.dart';
+import 'detail_screen.dart';
 import 'home_screen.dart';
 import 'store.dart';
+
+CustomTransitionPage<void> _slide(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionsBuilder: (context, animation, secondary, child) {
+      final offset = Tween(begin: const Offset(1, 0), end: Offset.zero)
+          .chain(CurveTween(curve: Curves.easeOutCubic));
+      return SlideTransition(position: animation.drive(offset), child: child);
+    },
+  );
+}
 
 final _router = GoRouter(
   routes: [
     GoRoute(
       path: '/',
       builder: (context, state) => const HomeScreen(),
-      routes: [
-        GoRoute(
-          path: 'edit/:id',
-          pageBuilder: (context, state) => CustomTransitionPage(
-            key: state.pageKey,
-            child: EditScreen(id: state.pathParameters['id']!),
-            transitionsBuilder: (context, animation, secondary, child) {
-              final offset = Tween(begin: const Offset(1, 0), end: Offset.zero)
-                  .chain(CurveTween(curve: Curves.easeOutCubic));
-              return SlideTransition(
-                  position: animation.drive(offset), child: child);
-            },
-          ),
-        ),
-      ],
+    ),
+    GoRoute(
+      path: '/todo/new',
+      pageBuilder: (context, state) => _slide(state, const DetailScreen()),
+    ),
+    GoRoute(
+      path: '/todo/:id',
+      pageBuilder: (context, state) =>
+          _slide(state, DetailScreen(id: state.pathParameters['id'])),
     ),
   ],
 );
@@ -46,7 +52,7 @@ class TodoApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final mode = context.select<TodoStore, ThemeMode>((s) => s.themeMode);
     return MaterialApp.router(
-      title: 'My Tasks',
+      title: 'My Todos',
       routerConfig: _router,
       themeMode: mode,
       theme: ThemeData(

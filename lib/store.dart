@@ -1,9 +1,17 @@
 import 'package:flutter/material.dart';
 
 class Todo {
-  Todo({required this.id, required this.title, this.done = false});
+  Todo({
+    required this.id,
+    required this.title,
+    this.note = '',
+    this.due,
+    this.done = false,
+  });
   final String id;
   String title;
+  String note;
+  DateTime? due;
   bool done;
 }
 
@@ -14,38 +22,31 @@ class TodoStore extends ChangeNotifier {
   Todo? _lastRemoved;
   int _lastIndex = 0;
 
-  int indexOf(String id) => todos.indexWhere((t) => t.id == id);
-
   Todo? byId(String id) {
-    final i = indexOf(id);
+    final i = todos.indexWhere((t) => t.id == id);
     return i < 0 ? null : todos[i];
   }
 
-  void add(String title) {
+  void add(String title, String note, DateTime? due) {
     todos.insert(
       0,
-      Todo(id: DateTime.now().microsecondsSinceEpoch.toString(), title: title),
+      Todo(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        title: title,
+        note: note,
+        due: due,
+      ),
     );
     notifyListeners();
   }
 
-  Todo remove(String id) {
-    final i = indexOf(id);
-    final t = todos.removeAt(i);
-    _lastRemoved = t;
-    _lastIndex = i;
+  void update(String id, String title, String note, DateTime? due) {
+    final t = byId(id);
+    if (t == null) return;
+    t.title = title;
+    t.note = note;
+    t.due = due;
     notifyListeners();
-    return t;
-  }
-
-  int? undo() {
-    final t = _lastRemoved;
-    if (t == null) return null;
-    final i = _lastIndex.clamp(0, todos.length);
-    todos.insert(i, t);
-    _lastRemoved = null;
-    notifyListeners();
-    return i;
   }
 
   void toggle(Todo t) {
@@ -53,10 +54,19 @@ class TodoStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void update(String id, String title) {
-    final t = byId(id);
+  void remove(String id) {
+    final i = todos.indexWhere((t) => t.id == id);
+    if (i < 0) return;
+    _lastRemoved = todos.removeAt(i);
+    _lastIndex = i;
+    notifyListeners();
+  }
+
+  void undo() {
+    final t = _lastRemoved;
     if (t == null) return;
-    t.title = title;
+    todos.insert(_lastIndex.clamp(0, todos.length), t);
+    _lastRemoved = null;
     notifyListeners();
   }
 
