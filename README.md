@@ -4,7 +4,7 @@ A two-screen Flutter todo app that demonstrates theming, routing, animation, sta
 
 ## Demo
 
-Loom video : https://www.loom.com/share/47b45c5a294a42a9bbfb49e7f63e708c
+Loom video : https://www.loom.com/share/50201b580e8d4f768b3623fdeadc7b53
 
 The video shows: add → mark done → delete with Undo → edit.
 
